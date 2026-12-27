@@ -29,7 +29,7 @@ classifiers = [
   "Topic :: Utilities",
 ]
 dependencies = [
-  "websockets>=13,<16",
+  "websockets>=13,<17",
   "qrcode>=7.4",
   "pynput>=1.7.6",
   "evdev>=1.6; sys_platform == 'linux'",
