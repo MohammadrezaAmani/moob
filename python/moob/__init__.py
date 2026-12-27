@@ -2,7 +2,7 @@
 file manager for your computer. This Python package ships the prebuilt Rust
 binary; running `moob` / `python -m moob` executes it directly."""
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 __all__ = ["main", "__version__"]
 
 

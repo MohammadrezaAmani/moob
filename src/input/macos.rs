@@ -7,7 +7,7 @@ use super::{InputBackend, KeyToken};
 use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventType};
 use objc2_core_foundation::CGPoint;
 use objc2_core_graphics::{
-    CGDirectDisplayID, CGEvent, CGEventSource, CGEventTapLocation, CGMouseButton, CGScrollEventUnit,
+    CGDirectDisplayID, CGEvent, CGEventTapLocation, CGMouseButton, CGScrollEventUnit,
 };
 
 /// CGKeyCode is a plain u16 alias (CoreGraphics/CGRemoteOperation.h).
@@ -50,13 +50,11 @@ impl MacBackend {
     /// Current cursor position in CG global (top-left) coordinates.
     fn cursor(&self) -> CGPoint {
         let loc = NSEvent::mouseLocation(); // bottom-left origin
-        unsafe {
-            let main: CGDirectDisplayID = objc2_core_graphics::CGMainDisplayID();
-            let bounds = objc2_core_graphics::CGDisplayBounds(main);
-            CGPoint {
-                x: loc.x,
-                y: bounds.size.height - loc.y,
-            }
+        let main: CGDirectDisplayID = objc2_core_graphics::CGMainDisplayID();
+        let bounds = objc2_core_graphics::CGDisplayBounds(main);
+        CGPoint {
+            x: loc.x,
+            y: bounds.size.height - loc.y,
         }
     }
 

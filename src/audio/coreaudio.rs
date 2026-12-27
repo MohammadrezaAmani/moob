@@ -5,6 +5,10 @@
 //! enables the input element and pulls frames through an input callback.
 //! All property IDs were verified against Apple's SDK headers.
 
+// FFI declarations mirror Apple's SDK headers; C field and parameter names are
+// kept on purpose so they can be checked against the headers 1:1.
+#![allow(non_snake_case)]
+
 use super::{BoundedQueue, MicStream, OnError, SpeakerRoute};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -84,6 +88,10 @@ struct AURenderCallbackStruct {
 type AudioComponent = *mut c_void;
 type AudioUnit = *mut c_void;
 
+// The two frameworks are linked together on purpose: AudioUnit carries the
+// AudioComponent/property symbols, while AudioUnitStart/Stop/Initialize have
+// moved to (and are re-exported by) AudioToolbox on newer macOS SDKs — this is
+// the same layout cpal uses, and resolves on every SDK from 11 to 15+.
 #[link(name = "AudioUnit", kind = "framework")]
 extern "C" {
     fn AudioComponentFindNext(
@@ -103,18 +111,6 @@ extern "C" {
         inData: *const c_void,
         inDataSize: usize,
     ) -> OSStatus;
-    fn AudioUnitGetProperty(
-        inUnit: AudioUnit,
-        inID: u32,
-        inScope: u32,
-        inElement: u32,
-        outData: *mut c_void,
-        ioDataSize: *mut usize,
-    ) -> OSStatus;
-    fn AudioUnitInitialize(inUnit: AudioUnit) -> OSStatus;
-    fn AudioUnitUninitialize(inUnit: AudioUnit) -> OSStatus;
-    fn AudioUnitStart(inUnit: AudioUnit) -> OSStatus;
-    fn AudioUnitStop(inUnit: AudioUnit) -> OSStatus;
     fn AudioUnitRender(
         inUnit: AudioUnit,
         ioActionFlags: *mut u32,
@@ -123,6 +119,14 @@ extern "C" {
         inNumberFrames: u32,
         ioData: *mut AudioBufferList,
     ) -> OSStatus;
+}
+
+#[link(name = "AudioToolbox", kind = "framework")]
+extern "C" {
+    fn AudioUnitInitialize(inUnit: AudioUnit) -> OSStatus;
+    fn AudioUnitUninitialize(inUnit: AudioUnit) -> OSStatus;
+    fn AudioUnitStart(inUnit: AudioUnit) -> OSStatus;
+    fn AudioUnitStop(inUnit: AudioUnit) -> OSStatus;
 }
 
 fn hal_unit() -> Result<AudioUnit, String> {
@@ -224,7 +228,6 @@ extern "C" fn playback_render(
             } else {
                 state.pending.clear();
             }
-            let _ = channels;
         }
     }
     0
@@ -234,7 +237,6 @@ pub struct Playback {
     unit: Arc<UnitPtr>,
     state: Arc<PlaybackState>,
     quit: Arc<AtomicBool>,
-    thread: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
 impl Playback {
@@ -309,7 +311,6 @@ impl Playback {
             unit: Arc::new(UnitPtr(unit)),
             state,
             quit,
-            thread: Mutex::new(None),
         })
     }
 }
@@ -344,7 +345,6 @@ struct CaptureState {
     unit: Mutex<AudioUnit>,
     scratch: Mutex<Vec<f32>>,
     tx: tokio::sync::mpsc::Sender<Vec<u8>>,
-    rate: u32,
     channels: u16,
     acc: Mutex<Vec<u8>>,
     frame_bytes: usize,
@@ -416,7 +416,6 @@ pub fn start_capture(
         unit: Mutex::new(unit),
         scratch: Mutex::new(Vec::new()),
         tx: tx.clone(),
-        rate,
         channels,
         acc: Mutex::new(Vec::with_capacity(frame_bytes * 2)),
         frame_bytes,

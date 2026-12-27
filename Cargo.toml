@@ -1,6 +1,6 @@
 [package]
 name = "moob"
-version = "2.0.2"
+version = "2.1.0"
 edition = "2021"
 rust-version = "1.77"
 description = "Use your phone as a wireless keyboard, touchpad, media remote, microphone and file manager for your computer (Wayland/X11/macOS/Windows). Single static binary, zero runtime dependencies."

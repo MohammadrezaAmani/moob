@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.1.0 — file manager redesign, push-to-release, macOS build fix
+
+### File manager (new UI)
+
+- The `/files.html` page was rebuilt from scratch: a proper two-pane desktop
+  layout that collapses to a clean mobile list, matching the receiver UI's
+  design system (same themes, SVG icons, cards) instead of the old emoji table
+- Files grid/list with folder-first ordering, sort menu, inline breadcrumbs,
+  multi-select with a bottom action bar, context menu (long-press on phones,
+  right-click on desktop)
+- Rebuilt editor: line numbers, syntax highlighting for common languages,
+  in-file search, go-to-line, wrap toggle, encoding picker, dirty-state guard,
+  Tab/Shift-Tab indent and Ctrl/Cmd+S
+- Search panel (name, content, regex, glob include), uploads with live
+  progress/speed/cancel, drag & drop whole folders, folder ZIP download,
+  folder sizes — all on the same WebSocket protocol, so v2.0 phones keep working
+
+### Releases
+
+- **Pushing to `main` now releases by itself**: tests run, the patch version is
+  auto-bumped when the current one was already released, all platform binaries
+  and wheels are built, and the GitHub Release + PyPI publish happen with no
+  manual tag step
+- Wheels take their version from `Cargo.toml` (the one place a version lives);
+  `python/moob.__version__` is generated from it at build time
+
+### Fixes
+
+- macOS: link `AudioToolbox` alongside `AudioUnit` — `AudioUnitStart`/`Stop`
+  no longer resolve from `AudioUnit` alone on newer SDKs, which broke the
+  macOS CI build
+- Linux musl release job: checksum step ran in the wrong directory and failed
+  with `No such file or directory`
+- All compiler warnings cleaned up (unused imports/fields, dead code, FFI
+  naming); CI treats warnings as errors again
+
 ## 2.0.0 — complete Rust rewrite
 
 The whole receiver is now a single static Rust binary with **zero runtime

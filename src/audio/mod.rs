@@ -18,7 +18,9 @@ pub mod coreaudio;
 pub mod wasapi;
 
 use crate::config::Config;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+#[cfg(target_os = "linux")]
+use std::sync::Mutex;
 
 pub type OnError = Arc<dyn Fn(String) + Send + Sync>;
 
@@ -87,6 +89,9 @@ impl Router {
         self.config.speaker_ready()
     }
 
+    // `on_error` is consumed by the PulseAudio route on Linux; the native
+    // backends surface errors synchronously at start time instead.
+    #[allow(unused_variables)]
     pub async fn start_mic(
         &self,
         rate: u32,
@@ -146,11 +151,6 @@ impl Router {
         pulse::create_virtual_mic(&name, &self.state)?;
         *sink = Some(name.clone());
         Ok(name)
-    }
-
-    #[cfg(not(target_os = "linux"))]
-    fn ensure_virtual_mic(&self) -> Result<String, String> {
-        Err("--virtual-mic is Linux only".into())
     }
 
     pub fn cleanup(&self) {
