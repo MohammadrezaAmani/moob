@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ruff
+        run: python -m pip install ruff
+      - name: Ruff check
+        run: ruff check .
+
+  test:
+    name: Tests (py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install package with test deps
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install '.[test]'
+      - name: Run tests
+        run: python -m pytest -v
+
+  fedora:
+    name: Smoke test (Fedora container)
+    runs-on: ubuntu-latest
+    container: quay.io/fedora/fedora:latest
+    steps:
+      - name: Install Python toolchain
+        run: |
+          dnf install -y python3 python3-pip gcc python3-devel git
+      - uses: actions/checkout@v4
+      - name: "Install package (PEP 668 safe: venv)"
+        run: |
+          python3 -m venv /opt/kr
+          /opt/kr/bin/pip install --upgrade pip
+          /opt/kr/bin/pip install '.[test]'
+      - name: Version + help
+        run: |
+          /opt/kr/bin/moob --version
+          /opt/kr/bin/moob --help
+      - name: Doctor on headless Fedora (must not crash)
+        run: |
+          /opt/kr/bin/moob doctor || true
+          /opt/kr/bin/moob doctor --json > doctor.json
+          python3 -c "import json;d=json.load(open('doctor.json'));assert d['package_manager']=='dnf',d['package_manager'];print('doctor detected dnf:',d['package_manager'])"
+      - name: Tests
+        run: /opt/kr/bin/python -m pytest -q

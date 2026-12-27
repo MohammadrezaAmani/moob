@@ -1,0 +1,74 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "moob"
+version = "1.0.0"
+description = "Use your phone as a wireless keyboard, touchpad, media remote and microphone for your computer over WebSocket (Wayland/X11/macOS/Windows)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Mohammadreza Amani" }]
+keywords = ["moob", "remote", "keyboard", "mouse", "touchpad", "wayland", "uinput", "pipewire", "websocket"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: X11 Applications",
+  "Intended Audience :: End Users/Desktop",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Multimedia :: Sound/Audio",
+  "Topic :: System :: Networking",
+  "Topic :: Utilities",
+]
+dependencies = [
+  "websockets>=13,<16",
+  "qrcode>=7.4",
+  "pynput>=1.7.6",
+  "evdev>=1.6; sys_platform == 'linux'",
+  "python-xlib>=0.33; sys_platform == 'linux'",
+]
+
+[project.optional-dependencies]
+audio = ["sounddevice>=0.4.6"]
+png = ["qrcode[pil]>=7.4"]
+test = ["pytest>=7.4"]
+dev = ["pytest>=7.4", "ruff>=0.4", "build>=1.2", "twine>=6.1"]
+
+[project.urls]
+Homepage = "https://github.com/mohammadrezaamani/moob"
+Documentation = "https://github.com/mohammadrezaamani/moob#readme"
+Issues = "https://github.com/mohammadrezaamani/moob/issues"
+Changelog = "https://github.com/mohammadrezaamani/moob/blob/main/CHANGELOG.md"
+
+[project.scripts]
+moob = "moob.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+moob = ["data/*.html", "py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501", "B008", "UP015"]

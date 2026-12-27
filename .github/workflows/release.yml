@@ -1,0 +1,76 @@
+name: Release
+
+# Build the package, publish to PyPI (Trusted Publishing) and attach the
+# artifacts to the GitHub Release. Triggered by publishing a Release with a
+# vX.Y.Z tag. One-time setup is documented in README.md ("Publish to PyPI").
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build wheel + sdist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install build twine
+      - name: Quick test before building
+        run: |
+          python -m pip install '.[test]'
+          python -m pytest -q
+      - name: Build sdist and wheel
+        run: python -m build
+      - name: Check distributions with twine
+        run: python -m twine check dist/*
+      - name: Release tag must match package version
+        if: github.event_name == 'release'
+        run: |
+          PKG_VERSION="$(python -c 'from moob import __version__ as v; print(v)')"
+          TAG="${GITHUB_REF_NAME#v}"
+          echo "package version: ${PKG_VERSION} / tag: ${GITHUB_REF_NAME}"
+          if [ "${TAG}" != "${PKG_VERSION}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match pyproject version ${PKG_VERSION}. Bump version in pyproject.toml, commit, then re-tag."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 10
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: build
+    # Only when a real Release was published (workflow_dispatch runs build only)
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      # Trusted Publishing (OIDC): no API token needed.
+      id-token: write
+      # Attach the artifacts to the same GitHub Release.
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+      - name: Attach artifacts to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber
