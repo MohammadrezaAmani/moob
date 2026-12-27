@@ -28,11 +28,30 @@ async fn resolve_rejects_escapes() {
     }
     // NUL byte rejected
     assert!(files::resolve(&root, Some("a\0b"), false).is_err());
-    // symlink escape rejected
-    std::os::unix::fs::symlink("/etc", root.join("evil")).unwrap();
-    assert!(files::resolve(&root, Some("evil/passwd"), false).is_err());
     // must_exist
     assert!(files::resolve(&root, Some("no-such-file"), true).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn resolve_canonicalizes_existing_prefix() {
+    use std::os::unix::fs::symlink;
+
+    let fixture = common::tmp_root("resolve-links");
+    let shared = fixture.join("shared");
+    let outside = fixture.join("outside");
+    let alias = fixture.join("alias");
+    std::fs::create_dir(&shared).unwrap();
+    std::fs::create_dir(&outside).unwrap();
+    symlink(&shared, &alias).unwrap();
+    symlink(&outside, shared.join("outside")).unwrap();
+
+    assert_eq!(
+        files::resolve(&alias, Some("new.txt"), false).unwrap(),
+        shared.canonicalize().unwrap().join("new.txt")
+    );
+    assert!(files::resolve(&alias, Some("outside"), true).is_err());
+    assert!(files::resolve(&alias, Some("outside/new.txt"), false).is_err());
 }
 
 #[tokio::test]
@@ -277,7 +296,8 @@ async fn dir_size_walks_parallel() {
     files::make_dirs(&root, "a/b").await.unwrap();
     std::fs::write(root.join("a/f1"), vec![0u8; 100]).unwrap();
     std::fs::write(root.join("a/b/f2"), vec![0u8; 50]).unwrap();
-    std::os::unix::fs::symlink("/etc/hostname", root.join("a/link")).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("f1", root.join("a/link")).unwrap();
 
     let out = files::search::dir_size(&root, "", files::SEARCH_TIMEOUT, 0)
         .await
@@ -295,7 +315,8 @@ async fn zip_stream_validates_and_respects_store() {
     std::fs::write(root.join("zsrc/outer.bin"), vec![7u8; 100_000]).unwrap();
     std::fs::write(root.join("zsrc/inner/movie.mp4"), vec![9u8; 50_000]).unwrap();
     std::fs::write(root.join("zsrc/inner/سلام.txt"), "unicode name").unwrap();
-    std::os::unix::fs::symlink("/etc/hostname", root.join("zsrc/leak")).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("outer.bin", root.join("zsrc/leak")).unwrap();
 
     let spec = files::zipstream::ZipSpec {
         root: root.clone(),

@@ -86,6 +86,7 @@ fn realpath_partial(path: &Path) -> PathBuf {
             remaining.push(comp);
         }
     }
+    let mut best = best.canonicalize().unwrap_or(best);
     for comp in remaining {
         best.push(comp);
     }

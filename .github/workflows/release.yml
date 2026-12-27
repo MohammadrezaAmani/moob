@@ -133,7 +133,7 @@ jobs:
 
   macos:
     name: macOS (universal)
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -224,4 +224,4 @@ jobs:
             bundle/moob-*.zip*
             bundle/moob.html
             bundle/files.html
-          generate-release-notes: true
+          generate_release_notes: true

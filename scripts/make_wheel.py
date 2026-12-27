@@ -48,7 +48,7 @@ PY_DIR = os.path.join(HERE, "python")
 
 def add_file(zf: zipfile.ZipFile, arcname: str, data: bytes, mode: int = 0o644) -> str:
     info = zipfile.ZipInfo(arcname, (2026, 1, 1, 0, 0, 0))
-    info.external_attr = (mode << 16) | stat.S_IFREG
+    info.external_attr = (stat.S_IFREG | mode) << 16
     info.compress_type = zipfile.ZIP_DEFLATED
     zf.writestr(info, data)
     digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
