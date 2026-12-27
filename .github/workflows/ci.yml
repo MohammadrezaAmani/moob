@@ -2,65 +2,77 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
-  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
   lint:
-    name: Lint (ruff)
-    runs-on: ubuntu-latest
+    name: Format & clippy
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          python-version: "3.12"
-      - name: Install ruff
-        run: python -m pip install ruff
-      - name: Ruff check
-        run: ruff check .
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
 
   test:
-    name: Tests (py${{ matrix.python }})
-    runs-on: ubuntu-latest
+    name: Tests (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.10", "3.11", "3.12", "3.13"]
+        os: [ubuntu-24.04, macos-14, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
-      - name: Install package with test deps
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install '.[test]'
-      - name: Run tests
-        run: python -m pytest -v
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --all-targets
 
-  fedora:
-    name: Smoke test (Fedora container)
-    runs-on: ubuntu-latest
-    container: quay.io/fedora/fedora:latest
+  cross:
+    name: Cross-compile checks
+    runs-on: ubuntu-24.04
     steps:
-      - name: Install Python toolchain
-        run: |
-          dnf install -y python3 python3-pip gcc python3-devel git
       - uses: actions/checkout@v4
-      - name: "Install package (PEP 668 safe: venv)"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: >-
+            x86_64-unknown-linux-musl,
+            aarch64-unknown-linux-musl,
+            x86_64-pc-windows-msvc,
+            aarch64-pc-windows-msvc,
+            x86_64-apple-darwin,
+            aarch64-apple-darwin
+      - name: zig (for ring's C on musl)
+        run: pip install ziglang && cargo install cargo-zigbuild --locked
+      - name: musl x86_64 (full build with TLS)
+        run: cargo zigbuild --release --target x86_64-unknown-linux-musl
+      - name: musl aarch64 (full build with TLS)
+        run: cargo zigbuild --release --target aarch64-unknown-linux-musl
+      - name: windows x64 (code check; TLS link needs MSVC)
+        run: cargo check --no-default-features --target x86_64-pc-windows-msvc
+      - name: windows arm64 (code check)
+        run: cargo check --no-default-features --target aarch64-pc-windows-msvc
+      - name: macos x64 (code check; TLS link needs Apple SDK)
+        run: cargo check --no-default-features --target x86_64-apple-darwin
+      - name: macos arm64 (code check)
+        run: cargo check --no-default-features --target aarch64-apple-darwin
+
+  wheels:
+    name: Wheel smoke test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: pip install ziglang && cargo install cargo-zigbuild --locked
+      - run: cargo zigbuild --release --target x86_64-unknown-linux-musl
+      - run: python scripts/make_wheel.py --binary target/x86_64-unknown-linux-musl/release/moob --tag manylinux_2_28_x86_64
+      - name: install and run
         run: |
-          python3 -m venv /opt/kr
-          /opt/kr/bin/pip install --upgrade pip
-          /opt/kr/bin/pip install '.[test]'
-      - name: Version + help
-        run: |
-          /opt/kr/bin/moob --version
-          /opt/kr/bin/moob --help
-      - name: Doctor on headless Fedora (must not crash)
-        run: |
-          /opt/kr/bin/moob doctor || true
-          /opt/kr/bin/moob doctor --json > doctor.json
-          python3 -c "import json;d=json.load(open('doctor.json'));assert d['package_manager']=='dnf',d['package_manager'];print('doctor detected dnf:',d['package_manager'])"
-      - name: Tests
-        run: /opt/kr/bin/python -m pytest -q
+          pip install dist/*.whl
+          moob --version
+          python -m moob version

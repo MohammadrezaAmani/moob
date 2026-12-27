@@ -5,51 +5,43 @@
 [![CI](https://github.com/mohammadrezaamani/moob/actions/workflows/ci.yml/badge.svg)](https://github.com/mohammadrezaamani/moob/actions/workflows/ci.yml)
 [![Release](https://github.com/mohammadrezaamani/moob/actions/workflows/release.yml/badge.svg)](https://github.com/mohammadrezaamani/moob/actions/workflows/release.yml)
 [![PyPI](https://img.shields.io/pypi/v/moob.svg)](https://pypi.org/project/moob/)
-[![Python](https://img.shields.io/pypi/pyversions/moob.svg)](https://pypi.org/project/moob/)
 
-گوشی خود را به کیبورد، تاچ‌پد، ریموت رسانه و میکروفونِ بی‌سیم برای کامپیوتر تبدیل کنید — روی **Fedora، Debian/Ubuntu، Arch، macOS و Windows**.
+گوشی خود را به کیبورد، تاچ‌پد، ریموت رسانه، میکروفون و **مدیریت فایل** بی‌سیم برای کامپیوتر تبدیل کنید — روی **Fedora، Debian/Ubuntu، Arch، macOS و Windows** (x64 و ARM64).
 
-گیرنده یک پکیج پایتونی است که روی کامپیوتر اجرا می‌شود؛ رابط کاربری فارسی (همان صفحهٔ Peripheral) **داخل خود پکیج** تعبیه شده و از همان پورت سرو می‌شود. کافی است QR نمایش‌داده‌شده در ترمینال را با گوشی اسکن کنید.
+**نسخهٔ ۲.۰.۰ بازنویسی کامل با Rust است**: یک باینری کاملاً ایستا، بدون هیچ وابستگی پایتونی یا سیستمی، با همان رابط کاربری فارسی و همان پروتکل — و تا چند ده برابر سریع‌تر (بنچمارک‌ها در [docs/BENCHMARKS.md](docs/BENCHMARKS.md)).
 
-| قابلیت | توضیح |
-| --- | --- |
-| ⌨️ کیبورد | کلیدهای فیزیکی (چیدمان‌مستقل)، ۳۰ چیدمان/IME، F1–F24، Numpad، کلیدهای رسانه |
-| 🖱️ موس/تاچ‌پد | حرکت نسبی، اسکرول، درگ، معکوس‌سازی محورها، حساسیت |
-| 🔤 متن یونیکد | فارسی/عربی/چینی/ایموجی از طریق کلیپ‌بورد (wl-clipboard / xclip / pbcopy / PowerShell) |
-| 🎙️ میکروفون | میکروفون مجازی PipeWire/PulseAudio روی لینوکس، مسیر صریح روی macOS/Windows |
-| 🔊 صدای سیستم | استریم مانیتورِ خروجی پیش‌فرض (برای شنیدن صدای کامپیوتر از گوشی) |
-| 🖥️ Wayland + X11 | uinput برای Wayland (و X11)، XTest/pynput برای X11، pynput در macOS/Windows |
-| 🩺 دکتر | `moob doctor` سیستم را بررسی می‌کند و **دستور نصب دقیق** (dnf/apt/pacman/…) را چاپ می‌کند |
+| | v1 (پایتون) | v2 (Rust) |
+| --- | --- | --- |
+| نصب | پایتون ۳.۱۰+، ۴ پکیج PyPI | **یک باینری ایستا** یا همان `pip install moob` |
+| وابستگی سیستمی | pynput/evdev/xlib + wl-clipboard + … | **صفر** (۱) |
+| پلتفرم‌ها | Linux x64 (بیشتر) | Linux/macOS/Windows — x64 + ARM64 |
+| سرعت رویدادها | حلقهٔ asyncio تکی | چندنخی؛ ping p50 = **۰.۰۳ms**، آپلود **~400MB/s** |
+| میکروفون روی ویندوز/مک | نیازمند نصب اضافه | **بدون هیچ تنظیمی کار می‌کند** |
+| صدای سیستم روی ویندوز | ندارد | **WASAPI loopback بدون هیچ درایوری** |
 
----
+(۱) روی لینوکس فقط برای صدای PipeWire (اختیاری) و متنِ یونیکد در حالت Waylandِ بدون درایور مجازی، ابزارهایی مثل wl-clipboard مفیدند — `moob doctor` دستور نصب دقیق را چاپ می‌کند. ALSA در زمان اجرا با `dlopen` بارگذاری می‌شود، پس هیچ وابستگی hard-ای وجود ندارد.
 
-## 🚀 نصب (فدورا و توزیع‌های مشابه)
+## 🚀 نصب
 
-روی فدورا (و اکثر توزیع‌های مدرن) `pip install` سیستمی به‌خاطر PEP 668 مجاز نیست؛ سه راه تمیز دارید:
+هر کدام راح‌تر است:
 
 ```bash
 # ۱) اجرای فوری بدون نصب دائمی (پیشنهادی برای امتحان)
-uvx moob serve --host 0.0.0.0
+uvx moob serve --host 0.0.0.0 --virtual-mic --system-audio
 
-# ۲) نصب دائمی به‌صورت ابزار مجزا (به‌روزرسانی: uv tool upgrade moob)
-uv tool install moob
+# ۲) نصب دائمی به‌صورت ابزار مجزا
+uv tool install moob        # یا: pipx install moob
 moob serve --host 0.0.0.0
 
-# ۳) با pipx
-sudo dnf install pipx
-pipx install moob
+# ۳) داخل venv با pip
+pip install moob
+
+# ۴) بدون پایتون: دانلود باینری از GitHub Releases
+curl -LO https://github.com/mohammadrezaamani/moob/releases/latest/download/moob-$(uname -m)-unknown-linux-musl.tar.gz
+tar xzf moob-*-unknown-linux-musl.tar.gz && ./moob serve --host 0.0.0.0
 ```
 
-اگر `uv` ندارید: `curl -LsSf https://astral.sh/uv/install.sh | sh` یا `sudo dnf install uv`.
-داخل **venv** هم می‌توانید `pip install moob` بزنید.
-
-وابستگی‌های سیستمی که ممکن است لازم شوند (فدورا):
-
-```bash
-sudo dnf install pulseaudio-utils wl-clipboard xclip acl
-```
-
-> 💡 لازم نیست حفظ کنید — خود برنامه در اولین اجرا و با فرمان `moob doctor` می‌گوید **دقیقاً چه چیزی** کم دارد و **دستور نصبش را** بر اساس سیستم‌عامل شما چاپ می‌کند.
+باینری‌های استاتیک آماده برای همهٔ پلتفرم‌ها در [Releases](https://github.com/mohammadrezaamani/moob/releases) هستند: لینوکس musl (x64/ARM64 — روی هر توزیعی از Alpine تا Fedora و Raspberry Pi)، ویندوز x64/ARM64، macOS (univeral). بدون نیاز به نصب هیچ‌چیز، حتی پایتون.
 
 ## ▶️ اجرا و اتصال
 
@@ -58,178 +50,100 @@ moob serve --host 0.0.0.0 --virtual-mic --system-audio
 ```
 
 1. در ترمینال **QR Code** نمایش داده می‌شود؛ با دوربین گوشی اسکن کنید — آدرس و کد اتصال خودکار وارد می‌شوند.
-2. یا در مرورگر گوشی (در همان شبکهٔ WiFi) آدرس چاپ‌شده مثل `http://192.168.1.10:8765/` را باز کنید.
-3. اگر گوشی وصل نشد، پورت فایروال را باز کنید:
+2. یا در مرورگر گوشی (در همان WiFi) آدرس چاپ‌شده مثل `http://192.168.1.10:8765/` را باز کنید.
+3. اگر وصل نشد: `sudo firewall-cmd --add-port=8765/tcp` (فدورا) یا `sudo ufw allow 8765/tcp` (اوبونتو).
 
-```bash
-sudo firewall-cmd --add-port=8765/tcp            # موقت
-sudo firewall-cmd --permanent --add-port=8765/tcp # دائمی
-```
+### گزینه‌های مهم
+
+| گزینه | توضیح |
+| --- | --- |
+| `--host 0.0.0.0` | گوشی از شبکهٔ محلی وصل شود |
+| `--port N` | پورت (پیش‌فرض 8765) |
+| `--token ABC` | کد جفت‌سازی ثابت (پیش‌فرض: تصادفی در هر اجرا) |
+| `--virtual-mic` | میکروفون گوشی به‌صورت میکروفون مجازی PipeWire/PulseAudio ثبت شود (لینوکس) — در ویندوز/مک بدون هیچ فلگی کار می‌کند |
+| `--system-audio` | صدای خروجی کامپیوتر به گوشی استریم شود (لینوکس: مانیتور PulseAudio؛ ویندوز: WASAPI loopback) |
+| `--mic-out DEV` / `--speaker-in DEV` | مسیر صوتی صریح (ID/اسم دستگاه) |
+| `--files-root DIR` | ریشهٔ اشتراک فایل‌منیجر (پیش‌فرض `$HOME`) |
+| `--no-files` | فایل‌منیجر کاملاً خاموش |
+| `--cert/--key` | فعال‌سازی HTTPS/WSS |
+| `--no-input` | اجرای فقط فایل‌منیجر (سرور headless) |
+| `--qr-file qr.png` | ذخیرهٔ QR به‌صورت PNG خصوصی |
 
 ## 🩺 دکتر
 
 ```bash
 moob doctor          # گزارش کامل + دستورات نصب دقیق
-moob doctor --json   # خروجی ماشین‌خوان برای اسکریپت‌ها
+moob doctor --json   # خروجی ماشین‌خوان
+moob list-audio      # لیست دستگاه‌های صوتی
 ```
 
-نمونهٔ خروجی روی فدورا:
+نمونه روی فدورا (Wayland):
 
 ```
-[ OK ] Input backend — uinput (153 keys ready)
-[FAIL] Unicode text tool — wl-copy/xclip/xsel not found
-       → sudo dnf install wl-clipboard xclip
-[FAIL] PipeWire/PulseAudio tools — missing: pactl, paplay, parec
-       → sudo dnf install pulseaudio-utils
-...
-One command to install everything missing (most systems):
-  sudo dnf install wl-clipboard xclip pulseaudio-utils
+[FAIL] /dev/uinput device — kernel module not loaded
+         → sudo modprobe uinput
+[ OK ] Input backend: uinput (169 keys ready)
+[ OK ] Unicode text: wl-copy
+[ OK ] Audio: PipeWire/PulseAudio tools found
 ```
 
 ## 🖥️ Wayland (فدورا به‌صورت پیش‌فرض)
 
-روی جلسهٔ Wayland برنامه **خودکار** از uinput استفاده می‌کند؛ فقط یک‌بار دسترسی را بدهید:
+روی Wayland برنامه خودکار از uinput استفاده می‌کند؛ یک‌بار دسترسی بدهید:
 
 ```bash
 sudo modprobe uinput
-sudo setfacl -m u:$USER:rw /dev/uinput        # سریع (بعد از ری‌بوت از بین می‌رود)
-```
-
-راه دائمی (نیاز به خروج/ورود مجدد):
-
-```bash
+sudo setfacl -m u:$USER:rw /dev/uinput        # موقت (بعد از ری‌بوت از بین می‌رود)
+# دائمی:
 sudo sh -c 'echo "KERNEL==\"uinput\", MODE=\"0660\", GROUP=\"input\"" > /etc/udev/rules.d/99-moob-uinput.rules'
-sudo usermod -aG input $USER
+sudo usermod -aG input $USER                  # سپس خارج/وارد شوید
 ```
 
-برای بارگذاری خودکار ماژول هنگام بوت:
+تایپ متن یونیکد (فارسی/اموجی) روی ویندوز و مک **ذاتی** است. روی لینوکس X11 با XTest مستقیماً تایپ می‌شود؛ روی Wayland از کلیپ‌بورد (wl-copy/xclip) با Ctrl+V استفاده می‌شود — `moob doctor` می‌گوید چه چیزی لازم دارد.
+
+## 📂 مدیریت فایل‌ها
+
+از صفحهٔ گوشی روی «مدیریت فایل‌ها» بزنید — همان کد، همان پورت:
+
+- **مرورگر**: breadcrumb، سورت سمت سرور (نام/حجم/تاریخ)، پوشه‌ها همیشه اول
+- **ادیتور**: فایل‌های متنی تا ۲ مگابایت با تشخیص خودکار انکودینگ (UTF-8 / **Windows-1256** برای فایل‌های فارسی قدیمی)، ذخیرهٔ اتمی
+- **دانلود**: فایل تکی (با پشتیبانی Range — seek ویدیو کار می‌کند) و **کل پوشه به ZIP** استریم زنده با حافظهٔ ثابت و بدون فشرده‌سازی مجدد رسانه‌ها
+- **آپلود**: چند فایل و کل پوشه، تکه‌ای روی WebSocket با احراز هویت و سرعت **~400MB/s**؛ لغو آپلود هیچ فایل نیمه‌کاره‌ای باقی نمی‌گذارد
+- **جستجو**: در **نام** (زیررشته یا glob مثل `*.pdf`) و در **محتوای** فایل‌ها (متن یا **regex**، حساس به بزرگی/کوچکی، فیلتر مثل `*.py`) با شماره سطر و پرش مستقیم — اسکن موازی همهٔ هسته‌ها
+- **حجم**: محاسبهٔ بازگشتی و موازی حجم پوشه‌ها
+- **عملیات**: ساخت فایل/پوشه، تغییر نام، کپی، انتقال، حذف تکی/گروهی
+
+همهٔ مسیرها در برابر خروج از ریشهٔ اشتراک (traversal، symlink، مسیر مطلق) بررسی می‌شوند.
+
+## ⚡ چرا Rust؟
+
+- **باینری ایستا**: خروجی `musl`/MSVC یک فایل ~5MB است که روی هر توزیعی بدون نصب هیچ‌چیز اجرا می‌شود
+- **صفر وابستگی سیستمی**: ALSA با dlopen (اگر نبود، فقط صدا غیرفعال می‌شود)، WASAPI/CoreAudio/X11/XTest از API خود سیستم
+- **سریع**: پینگ 0.03ms، UI در 0.1ms سرو می‌شود، جستجوی موازی، ZIP استریم 90MB/s+
+- **همان پروتکل v1**: گوشی‌های با نشانک قبلی بدون تغییر کار می‌کنند
+
+برای مقایسهٔ کامل عددی، [docs/BENCHMARKS.md](docs/BENCHMARKS.md) را ببینید.
+
+## 🧑‍💻 ساخت از سورس
 
 ```bash
-sudo sh -c 'echo uinput > /etc/modules-load.d/uinput.conf'
+cargo build --release                     # همان‌جا اجرا می‌شود
+# باینری استاتیک لینوکس (هر توزیع):
+pip install ziglang && cargo install cargo-zigbuild
+cargo zigbuild --release --target x86_64-unknown-linux-musl
+cargo zigbuild --release --target aarch64-unknown-linux-musl
 ```
 
-روی X11 هیچ کار خاصی لازم نیست (XTest استفاده می‌شود).
+نیازمندی ساخت: فقط Rust (+ zig برای بیلدهای cross-musl). بدون CMake، بدون system dev package — حتی `ring` از asm از پیش تولیدشده استفاده می‌کند. برای کم‌حجم‌تر: `cargo build --no-default-features` پشتیبانی TLS را حذف می‌کند.
 
-## 🎙️ صدا
+## 🔒 امنیت
 
-```bash
-# میکروفون گوشی → کامپیوتر: یک «Peripheral_Remote_Microphone» واقعی ساخته می‌شود؛
-# در تنظیمات برنامهٔ مقصد (مرورگر، OBS، Discord، …) همین را به‌عنوان میکروفون انتخاب کنید.
-moob serve --host 0.0.0.0 --virtual-mic
-
-# صدای کامپیوتر → گوشی: مانیتورِ خروجی پیش‌فرض استریم می‌شود
-moob serve --host 0.0.0.0 --system-audio
-
-# هر دو + مشاهدهٔ دستگاه‌ها
-moob serve --host 0.0.0.0 --virtual-mic --system-audio
-moob list-audio
-```
-
-روی macOS/Windows به‌جای مسیر خودکار، مسیر صریح با `--mic-out` / `--speaker-in` (و نصب `[audio]`) کار می‌کند:
-
-```bash
-pip install "moob[audio]"
-```
-
-## 📋 مرجع کامل فرمان‌ها
-
-```
-moob serve [گزینه‌ها]   اجرای گیرنده (پیش‌فرض؛ بدون ذکر serve هم کار می‌کند)
-moob doctor [--json]    بررسی سیستم + دستورات نصب دقیق
-moob list-audio         فهرست دستگاه‌های صوتی (pactl یا PortAudio)
-moob version            نسخه
-```
-
-| گزینه | پیش‌فرض | توضیح |
-| --- | --- | --- |
-| `--host` | `127.0.0.1` | آدرس اتصال؛ برای دسترسی گوشی `0.0.0.0` |
-| `--port` | `8765` | پورت WebSocket و HTTP (هم‌زمان) |
-| `--token` | تصادفی | کد جفت‌سازی؛ با `--token X` ثابت کنید |
-| `--advertise-host` | خودکار | IP/نامی که در QR تبلیغ می‌شود |
-| `--qr-file FILE` | — | ذخیرهٔ PNG خصوصی QR (نیاز به `[png]`) |
-| `--no-qr` | — | چاپ نکردن QR در ترمینال |
-| `--cert` `--key` | — | فعال‌سازی TLS (wss/https) برای iOS/میکروفون |
-| `--uinput` / `--x11` | خودکار | اجبار بک‌اند ورودی (Wayland خودکار uinput) |
-| `--virtual-mic` | خاموش | میکروفون مجازی PipeWire/Pulse (فقط لینوکس) |
-| `--system-audio` | خاموش | استریم صدای سیستم (فقط لینوکس) |
-| `--mic-out DEV` | — | مسیر صریح خروجی صوت گوشی (PortAudio) |
-| `--speaker-in DEV` | — | مسیر صریح ورودی/مانیتور برای صدای سیستم |
-| `--speaker-rate` | `48000` | نرخ نمونهٔ صدای ارسالی |
-| `--speaker-channels` | `2` | ۱ (مونو) یا ۲ (استریو) |
-| `--html FILE` | تعبیه‌شده | سرو نسخهٔ سفارشی UI |
-| `--list-audio` | — | فهرست دستگاه‌ها و خروج |
-
-## 🔒 HTTPS / WSS (برای میکروفون iOS)
-
-مرورگرها فقط در `localhost` یا `HTTPS` اجازهٔ میکروفون می‌دهند:
-
-```bash
-# گواهی خودامضا (در گوشی باید trust شود)
-openssl req -x509 -newkey rsa:2048 -keyout key.pem -out cert.pem -days 365 -nodes \
-  -subj "/CN=$(hostname -I | awk '{print $1}')"
-
-moob serve --host 0.0.0.0 --cert cert.pem --key key.pem --virtual-mic
-```
-
-نکتهٔ امنیتی: توکن جفت‌سازی تصادفی در هر اجرا تولید می‌شود و همهٔ پیام‌ها با آن احراز می‌شوند؛ اتصال رمزنگاری‌نشده فقط برای شبکهٔ محلیِ مطمئن است. هیچ ضبط صوتی‌ای ذخیره نمی‌شود و در پس‌زمینه‌شدن صفحه، ضبط متوقف می‌شود.
-
-## 🛠️ برای توسعه‌دهنده‌ها
-
-```bash
-git clone https://github.com/mohammadrezaamani/moob
-cd moob
-uv venv && source .venv/bin/activate
-uv pip install -e '.[dev]'
-pytest            # ۵۵+ تست (پروتکل، doctor، keymap، سرور واقعی)
-ruff check .      # لینت
-python -m build   # بیلد wheel + sdist
-```
-
-ساختار پکیج:
-
-```
-src/moob/
-├── cli.py        ← سرویس CLI، زیرفرمان‌ها، اعتبارسنجی فلگ‌ها
-├── server.py     ← سرور WebSocket + auth + سرو HTTP (UI تعبیه‌شده)
-├── inputs.py     ← بک‌اند‌ها: uinput / XTest(python-xlib) / pynput
-├── keymap.py     ← جدول کدهای کلید (evdev / X11 / Win / Mac)
-├── clipboard.py  ← ارسال متن یونیکد (wl-copy / xclip / pbcopy / PowerShell)
-├── audio.py      ← PipeWire/Pulse (میکروفون مجازی، مانیتور سیستم) + sounddevice
-├── doctor.py     ← بررسی سیستم + دستورات dnf/apt/pacman/zypper/apk/brew
-├── pairing.py    ← کشف IP محلی، لینک جفت‌سازی، QR ترمینال
-└── data/moob.html  ← رابط کاربری (همان Peripheral v3 به‌روزرسانی‌شده)
-```
-
-## 📦 انتشار (CI/CD از قبل تنظیم است)
-
-هر push روی `main` → CI تست‌ها را روی پایتون 3.10–3.13 + کانتینر Fedora اجرا می‌کند.
-
-انتشار نسخهٔ جدید فقط با ساخت Release (بدون توکن PyPI — OIDC Trusted Publishing):
-
-1. **یک‌بار**: در [PyPI](https://pypi.org) حساب بسازید → Settings → *Publishing* → *Add Publisher* (بخش *Pending publishers*):
-   - PyPI project name: `moob`
-   - Owner: نام کاربری گیت‌هاب شما · Repository: نام دقیق ریپو — **باید دقیقاً با ریپویی که ورک‌فلو در آن اجرا می‌شود یکی باشد**
-   - Workflow: `release.yml` · Environment: `pypi`
-2. **یک‌بار** (اختیاری): در تنظیمات گیت‌هاب ریپو → *Environments* محیط `pypi` بسازید (می‌توانید protection بگذارید؛ در غیر این صورت در اولین اجرا خودش ساخته می‌شود).
-3. انتشار: `git tag v1.0.1 && git push --tags` سپس در GitHub از آن tag یک **Release** بسازید (یا `gh release create v1.0.1`) — ورک‌فلو wheel/sdist را می‌سازد، به PyPI منتشر می‌کند و فایل‌ها را به همان Release ضمیمه می‌کند.
-4. بلافاصله بعد از آن، `uvx moob` و `pip install moob` نسخهٔ جدید را می‌گیرند.
+- اتصال فقط با کد جفت‌سازی (مقایسهٔ constant-time)؛ بدون کد، هیچ‌کس وصل نمی‌شود
+- API فایل‌ها فقط با توکن (کوئری یا هدر) پاسخ می‌دهد
+- پیش‌نمایش فایل‌های HTML/SVG به‌صورت text/plain سرو می‌شود (نه اسکریپت در مبدأ گیرنده)
+- مسیرها sandbox شده به ریشهٔ اشتراک؛ symlinkهای خروجی رد می‌شوند
+- برای شبکهٔ بی‌اعتماد از `--cert/--key` استفاده کنید
 
 ## 📄 مجوز
 
-[MIT](LICENSE)
-
-</div>
-
----
-
-## English quick start
-
-`moob` turns your phone into a wireless keyboard, touchpad, media remote and microphone for your computer. The Persian RTL web UI is embedded in the package and served on the same port as the WebSocket.
-
-```bash
-uvx moob serve --host 0.0.0.0 --virtual-mic --system-audio
-# or: uv tool install moob && moob serve --host 0.0.0.0
-# or: pipx install moob
-```
-
-Scan the QR code shown in the terminal with your phone (same Wi-Fi), or open the printed `http://<lan-ip>:8765/` URL. Wayland sessions automatically use the kernel `uinput` backend (one-time: `sudo modprobe uinput && sudo setfacl -m u:$USER:rw /dev/uinput`); X11 uses XTEST. `moob doctor` detects your distribution and prints the exact missing package install command (dnf/apt/pacman/zypper/apk/brew). Publish releases by creating a GitHub Release with a `vX.Y.Z` tag — the bundled workflow builds, tests, and publishes to PyPI via Trusted Publishing. MIT licensed.
+MIT — مثل همیشه.

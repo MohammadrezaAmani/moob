@@ -1,76 +1,227 @@
 name: Release
 
-# Build the package, publish to PyPI (Trusted Publishing) and attach the
-# artifacts to the GitHub Release. Triggered by publishing a Release with a
-# vX.Y.Z tag. One-time setup is documented in README.md ("Publish to PyPI").
-
 on:
-  release:
-    types: [published]
+  push:
+    tags:
+      - "v*.*.*"
   workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  MOOB_VERSION: 2.0.0
 
 permissions: {}
 
 jobs:
-  build:
-    name: Build wheel + sdist
-    runs-on: ubuntu-latest
+  guard:
+    name: tag/version consistency
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Ensure the pushed tag matches Cargo.toml
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VER="v$(sed -n 's/^version = \"\(.*\)\"/\1/p' Cargo.toml | head -1)"
+          echo "tag=$TAG cargo=$VER"
+          test "$TAG" = "$VER"
+
+  linux:
+    name: Linux ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            short: x86_64
+            wheel_tags: manylinux_2_28_x86_64 musllinux_1_2_x86_64
+          - target: aarch64-unknown-linux-musl
+            short: aarch64
+            wheel_tags: manylinux_2_28_aarch64 musllinux_1_2_aarch64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          python-version: "3.12"
-      - name: Install build tools
+          targets: ${{ matrix.target }}
+      - name: install zig + cargo-zigbuild
+        run: pip install ziglang && cargo install cargo-zigbuild --locked
+      - name: build (static musl binary)
+        run: cargo zigbuild --release --target ${{ matrix.target }}
+      - name: package binary
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install build twine
-      - name: Quick test before building
+          cd target/${{ matrix.target }}/release
+          tar czf ../../../moob-${{ matrix.short }}-unknown-linux-musl.tar.gz moob
+          cd ../..
+          sha256sum moob-${{ matrix.short }}-unknown-linux-musl.tar.gz > moob-${{ matrix.short }}-unknown-linux-musl.tar.gz.sha256
+      - name: build wheels
         run: |
-          python -m pip install '.[test]'
-          python -m pytest -q
-      - name: Build sdist and wheel
-        run: python -m build
-      - name: Check distributions with twine
-        run: python -m twine check dist/*
-      - name: Release tag must match package version
-        if: github.event_name == 'release'
+          for tag in ${{ matrix.wheel_tags }}; do
+            python scripts/make_wheel.py --binary target/${{ matrix.target }}/release/moob --tag "$tag"
+          done
+      - name: wheel sanity (install + run)
         run: |
-          PKG_VERSION="$(python -c 'from moob import __version__ as v; print(v)')"
-          TAG="${GITHUB_REF_NAME#v}"
-          echo "package version: ${PKG_VERSION} / tag: ${GITHUB_REF_NAME}"
-          if [ "${TAG}" != "${PKG_VERSION}" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match pyproject version ${PKG_VERSION}. Bump version in pyproject.toml, commit, then re-tag."
-            exit 1
-          fi
+          pip install dist/*${{ matrix.short }}*.whl
+          moob --version
+          python -m moob version
+          pip uninstall -y moob
       - uses: actions/upload-artifact@v4
         with:
-          name: dist
-          path: dist/
+          name: linux-${{ matrix.short }}
+          path: |
+            moob-*.tar.gz*
+            dist/*.whl
           if-no-files-found: error
-          retention-days: 10
 
-  publish-pypi:
-    name: Publish to PyPI
-    needs: build
-    # Only when a real Release was published (workflow_dispatch runs build only)
-    if: github.event_name == 'release'
-    runs-on: ubuntu-latest
+  windows-x64:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - run: cargo build --release --target x86_64-pc-windows-msvc
+      - name: package
+        shell: pwsh
+        run: |
+          Compress-Archive -Path target/x86_64-pc-windows-msvc/release/moob.exe -DestinationPath moob-x86_64-pc-windows-msvc.zip
+          $sha256 = (Get-FileHash -Algorithm SHA256 moob-x86_64-pc-windows-msvc.zip).Hash
+          "$($sha256.ToLower())  moob-x86_64-pc-windows-msvc.zip" | Out-File moob-x86_64-pc-windows-msvc.zip.sha256 -Encoding ascii
+      - name: wheel
+        shell: pwsh
+        run: python scripts/make_wheel.py --binary target/x86_64-pc-windows-msvc/release/moob.exe --tag win_amd64
+      - name: wheel sanity
+        shell: pwsh
+        run: |
+          pip install (Get-Item dist/*.whl)
+          moob --version
+          python -m moob version
+          pip uninstall -y moob
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            moob-*.zip*
+            dist/*.whl
+          if-no-files-found: error
+
+  windows-arm64:
+    name: Windows ARM64
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-pc-windows-msvc
+      - run: cargo build --release --target aarch64-pc-windows-msvc
+      - name: package
+        shell: pwsh
+        run: |
+          Compress-Archive -Path target/aarch64-pc-windows-msvc/release/moob.exe -DestinationPath moob-aarch64-pc-windows-msvc.zip
+          $sha256 = (Get-FileHash -Algorithm SHA256 moob-aarch64-pc-windows-msvc.zip).Hash
+          "$($sha256.ToLower())  moob-aarch64-pc-windows-msvc.zip" | Out-File moob-aarch64-pc-windows-msvc.zip.sha256 -Encoding ascii
+      - name: wheel
+        shell: pwsh
+        run: python scripts/make_wheel.py --binary target/aarch64-pc-windows-msvc/release/moob.exe --tag win_arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-arm64
+          path: |
+            moob-*.zip*
+            dist/*.whl
+          if-no-files-found: error
+
+  macos:
+    name: macOS (universal)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - run: cargo build --release --target aarch64-apple-darwin
+      - run: cargo build --release --target x86_64-apple-darwin
+      - name: lipo universal
+        run: |
+          lipo -create -output moob-universal \
+            target/aarch64-apple-darwin/release/moob \
+            target/x86_64-apple-darwin/release/moob
+          tar czf moob-universal-apple-darwin.tar.gz moob-universal
+          shasum -a 256 moob-universal-apple-darwin.tar.gz > moob-universal-apple-darwin.tar.gz.sha256
+      - name: wheels
+        run: |
+          python scripts/make_wheel.py \
+            --universal aarch64:target/aarch64-apple-darwin/release/moob \
+            --universal x86_64:target/x86_64-apple-darwin/release/moob \
+            --tag macosx_11_0_universal2
+          python scripts/make_wheel.py \
+            --binary target/aarch64-apple-darwin/release/moob \
+            --tag macosx_11_0_arm64
+      - name: wheel sanity
+        run: |
+          pip install dist/*universal2*.whl
+          moob --version
+          python -m moob version
+          pip uninstall -y moob
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: |
+            moob-universal-apple-darwin.tar.gz*
+            dist/*.whl
+          if-no-files-found: error
+
+  pages:
+    name: Standalone UI copies
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui
+          path: |
+            assets/moob.html
+            assets/files.html
+          if-no-files-found: error
+
+  publish:
+    name: PyPI (Trusted Publishing) + GitHub Release
+    needs: [guard, linux, windows-x64, windows-arm64, macos, pages]
+    runs-on: ubuntu-24.04
     environment: pypi
     permissions:
-      # Trusted Publishing (OIDC): no API token needed.
-      id-token: write
-      # Attach the artifacts to the same GitHub Release.
-      contents: write
+      id-token: write # PyPI Trusted Publishing (OIDC)
+      contents: write # create the GitHub Release
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: dist
-          path: dist/
-      - name: Publish to PyPI
+          merge-multiple: true
+          path: bundle
+      - name: collect
+        run: |
+          mkdir -p dist
+          find bundle -name '*.whl' -exec cp {} dist/ \;
+          ls -la dist/
+          # fail if a wheel is corrupt or a binary is missing inside
+          python - <<'EOF'
+          import glob, zipfile, subprocess
+          wheels = glob.glob("dist/*.whl")
+          assert len(wheels) >= 8, f"expected >=8 wheels, got {wheels}"
+          for w in wheels:
+              assert zipfile.ZipFile(w).testzip() is None, w
+          print("wheels ok:", len(wheels))
+          EOF
+      - name: upload to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist/
-      - name: Attach artifacts to the GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber
+      - name: GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            bundle/moob-*.tar.gz*
+            bundle/moob-*.zip*
+            bundle/moob.html
+            bundle/files.html
+          generate-release-notes: true

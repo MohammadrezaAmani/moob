@@ -1,0 +1,86 @@
+[package]
+name = "moob"
+version = "2.0.0"
+edition = "2021"
+rust-version = "1.77"
+description = "Use your phone as a wireless keyboard, touchpad, media remote, microphone and file manager for your computer (Wayland/X11/macOS/Windows). Single static binary, zero runtime dependencies."
+readme = "README.md"
+license = "MIT"
+authors = ["Mohammadreza Amani"]
+repository = "https://github.com/mohammadrezaamani/moob"
+homepage = "https://github.com/mohammadrezaamani/moob"
+documentation = "https://github.com/mohammadrezaamani/moob#readme"
+keywords = ["remote", "keyboard", "touchpad", "wayland", "uinput"]
+categories = ["command-line-utilities", "multimedia"]
+include = ["src/**/*", "assets/*.html", "README.md", "LICENSE"]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+[features]
+default = ["tls"]
+tls = ["dep:rustls", "dep:rustls-pemfile", "dep:tokio-rustls"]
+
+[dependencies]
+tokio = { version = "1", features = [
+    "rt-multi-thread", "net", "io-util", "fs", "time", "sync", "macros", "signal", "process",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"
+getrandom = "0.3"
+sha1 = "0.10"
+base64 = "0.22"
+regex = "1"
+memchr = "2"
+encoding_rs = "0.8"
+flate2 = "1"
+crc32fast = "1"
+qrcode = { version = "0.14", default-features = false }
+unicode-normalization = "0.1"
+rustls = { version = "0.23", default-features = false, features = ["std", "ring", "tls12"], optional = true }
+rustls-pemfile = { version = "2", optional = true }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"], optional = true }
+
+[target.'cfg(unix)'.dependencies]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = { version = "0.13", default-features = false, features = [
+    "allow-unsafe-code", "dl-libxcb", "xtest",
+] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Media_Audio",
+    "Win32_System_Com",
+    "Win32_System_Threading",
+    "Win32_System_Console",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Security",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_UI_Shell_PropertiesSystem",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "NSEvent", "NSGraphicsContext", "objc2-core-graphics",
+] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["objc2"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = [
+    "CGDirectDisplay", "CGEvent", "CGEventSource", "CGEventTypes", "CGRemoteOperation",
+] }
+
+[dev-dependencies]
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[[bin]]
+name = "moob"
+path = "src/main.rs"
