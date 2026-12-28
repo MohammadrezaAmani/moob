@@ -110,6 +110,10 @@ pre{max-width:100%;overflow:auto}
 }
 @media(max-width:350px){.brandmark{display:none}.brand strong{font-size:15px}.topactions button{width:39px}.keyrow{gap:2px}.key{font-size:12px}.key .sub{font-size:8px}.shell{padding-inline:6px}.card{padding-inline:8px}.tabs button{font-size:10px}}
 @media(max-height:500px) and (orientation:landscape) and (max-width:1180px){.top{position:relative}.shell{padding-bottom:82px}.keyrow,.keyrow.function,.keyrow.mobile-utility{height:43px}.track{height:230px}.tabs button{min-height:45px}}
+body.files-open{overflow:hidden}
+#filesView{position:fixed;inset:0;z-index:60;display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);background:var(--bg);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#filesView iframe{width:100%;height:100%;border:0}
+#filesFallback{align-self:center;justify-self:center;padding:20px;text-align:center;display:grid;gap:14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style></head>
 <body class="disconnected" data-control-view="keyboard"><header class="top"><div class="topactions"><button id="panic" class="iconbtn danger" title="رها کردن ورودی‌ها"><span data-ico="stop"></span><span class="labelhide">رها کردن کلیدها</span></button><button id="jumpConnect" class="iconbtn" title="تنظیم اتصال" aria-controls="sidebar" aria-expanded="false"><span data-ico="link"></span><span class="labelhide">اتصال</span></button><div class="status" role="status"><i id="statusDot" class="dot"></i><span id="statusText">قطع</span></div></div><div class="brand"><div><strong>Peripheral</strong><small>REMOTE CONTROL</small></div><div class="brandmark" data-ico="remote"></div></div></header>
@@ -124,6 +128,12 @@ moob serve --uinput --host 0.0.0.0</pre><p class="muted">Wayland به‌طور �
 <section class="pane card" id="pane-media" hidden><div class="heading"><h2><span data-ico="play"></span> کنترل رسانه و سیستم</h2></div><div class="media-grid" id="mediaGrid"></div><div class="sep"></div><h3 style="margin-bottom:10px">پیمایش و کلیدهای کاربردی</h3><div class="shortcuts" id="navigationGrid"></div><p class="muted" style="margin-top:12px">کلیدهای رسانه، روشنایی و سیستم به پشتیبانی سیستم‌عامل و سخت‌افزار مقصد وابسته‌اند. هیچ عملیات سیستمی بدون لمس مستقیم کلید ارسال نمی‌شود.</p></section>
 <section class="pane" id="pane-audio" hidden><div class="audio-grid"><section class="card"><div class="heading"><h2><span data-ico="mic"></span> میکروفون گوشی</h2><span id="micState" class="muted">خاموش</span></div><div class="field"><label>میکروفون ورودی</label><div class="select-row"><select id="micDevice"><option value="">پیش‌فرض دستگاه</option></select><button id="refreshDevices" title="بازخوانی دستگاه‌ها" data-ico="refresh"></button></div></div><div class="row"><button id="micStart" class="primary grow">فعال کردن میکروفون</button><button id="micStop" disabled>توقف</button><button id="micMute" aria-pressed="false" disabled>بی‌صدا</button></div><div class="meterbox"><canvas class="wave" id="micWave" width="600" height="100"></canvas><div class="meter"><span id="micLevel"></span></div></div><div class="field"><div class="info"><label for="micGain">بهره ورودی</label><output id="gainOut">100%</output></div><input type="range" id="micGain" min="0" max="3" step=".05" value="1"></div><div class="row"><label class="toggle"><input type="checkbox" id="echo" checked> حذف اکو</label><label class="toggle"><input type="checkbox" id="noise" checked> کاهش نویز</label><label class="toggle"><input type="checkbox" id="agc" checked> تنظیم خودکار بهره</label></div><p class="muted" id="micInfo" style="margin-top:12px">صدای مونو PCM16؛ پس از مجوز صریح مرورگر و اتصال گیرنده ارسال می‌شود.</p></section><section class="card"><div class="heading"><h2><span data-ico="speaker"></span> صدای سیستم مقصد</h2><span class="muted" id="speakerState">خاموش</span></div><div class="row"><button id="speakerStart" class="primary grow">دریافت صدا</button><button id="speakerStop" disabled>توقف</button></div><div class="meterbox"><canvas class="wave" id="speakerWave" width="600" height="100"></canvas><div class="meter"><span id="speakerLevel"></span></div></div><div class="info"><label for="speakerGain">بلندی صدا</label><output id="speakerGainOut">100%</output></div><input type="range" id="speakerGain" min="0" max="1.5" step=".05" value="1"><p class="muted" style="margin-top:12px">برای Linux با --system-audio گیرنده خروجی پیش‌فرض سیستم را می‌خواند؛ در سایر سیستم‌ها Monitor یا Loopback را صریحاً انتخاب کنید.</p></section></div><div class="notice" style="margin-top:14px"><b>حریم خصوصی:</b> هیچ ضبطی در صفحه به‌طور خودکار شروع نمی‌شود. با توقف، قطع اتصال یا مخفی شدن صفحه، میکروفون آزاد می‌شود. صدا در این برنامه ذخیره نمی‌شود.</div></section>
 <section class="pane" id="pane-settings" hidden><div class="card"><div class="heading"><h2><span data-ico="terminal"></span> وضعیت و آزمون</h2><button id="clearLog" class="smallbtn">پاک کردن گزارش</button></div><div class="log" id="log" role="log"></div><div class="row" style="margin-top:10px"><button id="ping">تست اتصال</button><button id="releaseAll">رهاسازی همه ورودی‌ها</button><button id="resetSettings">بازنشانی تنظیمات ظاهری</button></div><div class="sep"></div><h3>آزمون محلی ورودی</h3><p class="muted">بدون اتصال هم می‌توانید دکمه‌ها را آزمایش کنید؛ برای مشاهده پیام‌ها آزمون را فعال کنید. در این حالت داده به جایی ارسال نمی‌شود.</p><label class="toggle" style="margin-top:9px"><input id="debugLocal" type="checkbox"> ثبت رویدادهای آزمایشی</label></div><div class="card"><div class="heading"><h2>سازگاری و الزامات</h2></div><div class="notice" id="capability"></div><p class="muted" style="margin-top:12px">این صفحه یک کنترل‌کننده وب برای گیرنده همراه است. مرورگر امکانات شبیه‌سازی مستقیم Bluetooth HID، هدست HFP یا A2DP Sink را ندارد. گیرنده ورودی را از طریق API سیستم‌عامل تزریق می‌کند؛ برای صوت مجازی به مسیر صوتی مناسب نیاز است.</p></div></section><div class="footer">Peripheral • اتصال محلی با تأیید کاربر</div></main></div><div class="toast" id="toast" role="status"></div>
+<section id="filesView" aria-label="مدیریت فایل‌ها" hidden>
+  <div id="filesFallback" hidden>
+    <p>صفحهٔ فایل‌ها در دسترس نیست.</p>
+    <button id="leaveFiles" type="button">بازگشت به کنترل</button>
+  </div>
+</section>
 <script>
 "use strict";
 const $=id=>document.getElementById(id), $$=s=>Array.from(document.querySelectorAll(s));
@@ -168,7 +178,7 @@ function connect(retry=false){
   ws.onclose=()=>{clearTimeout(timeout);if(id===connectionId)disconnect('ارتباط با گیرنده بسته شد',true)};
 }
 function ping(){pingTime=performance.now();send({type:'ping',t:pingTime})}
-$('connect').onclick=()=>connect(false);$('disconnect').onclick=()=>disconnect();$('ping').onclick=()=>ready?ping():toast('گیرنده متصل نیست');$('endpoint').value=storage.get('endpoint',/^https?:$/.test(location.protocol)?(location.protocol==='https:'?'wss://':'ws://')+location.host:$('endpoint').value);$('token').addEventListener('keydown',e=>{if(e.key==='Enter')connect()});$('showToken').onclick=()=>{$('token').type=$('token').type==='password'?'text':'password';$('showToken').textContent=$('token').type==='password'?'نمایش کد':'پنهان کردن کد'};const mobileLayout=window.matchMedia('(max-width: 1180px)');
+$('connect').onclick=()=>connect(false);$('disconnect').onclick=()=>{disconnect();$('filesView').querySelector('iframe')?.remove()};$('ping').onclick=()=>ready?ping():toast('گیرنده متصل نیست');$('endpoint').value=storage.get('endpoint',/^https?:$/.test(location.protocol)?(location.protocol==='https:'?'wss://':'ws://')+location.host:$('endpoint').value);$('token').addEventListener('keydown',e=>{if(e.key==='Enter')connect()});$('showToken').onclick=()=>{$('token').type=$('token').type==='password'?'text':'password';$('showToken').textContent=$('token').type==='password'?'نمایش کد':'پنهان کردن کد'};const mobileLayout=window.matchMedia('(max-width: 1180px)');
 function closeDrawer(restore=true){document.body.classList.remove('connection-open');$('jumpConnect').setAttribute('aria-expanded','false');if(restore&&mobileLayout.matches)$('jumpConnect').focus({preventScroll:true})}
 function openDrawer(){if(!mobileLayout.matches){$('connection').scrollIntoView({behavior:'smooth',block:'start'});$('endpoint').focus({preventScroll:true});return}document.body.classList.add('connection-open');$('jumpConnect').setAttribute('aria-expanded','true');$('closeDrawer').focus({preventScroll:true})}
 $('jumpConnect').onclick=()=>{if(document.body.classList.contains('connection-open'))closeDrawer();else openDrawer()};
@@ -185,8 +195,9 @@ function importPairing(value){try{
 $('importPair').onclick=()=>{const v=$('pairLink').value.trim();if(importPairing(v))$('pairLink').value='';else toast('لینک کامل QR را وارد کنید')};
 window.addEventListener('hashchange',()=>importPairing(location.href));
 window.addEventListener('online',()=>{if(wantsConnection&&!socket)scheduleReconnect()});
-function theme(t){if(!['dark','light','graphite','ember'].includes(t))t='dark';document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();storage.set('theme',t);$$('[data-theme]').filter(e=>e.tagName==='BUTTON').forEach(e=>e.classList.toggle('active',e.dataset.theme===t));$('micWave')&&drawIdle($('micWave'));$('speakerWave')&&drawIdle($('speakerWave'))}
+function theme(t,persist=true){if(!['dark','light','graphite','ember'].includes(t))t='dark';document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();if(persist)storage.set('theme',t);$$('[data-theme]').filter(e=>e.tagName==='BUTTON').forEach(e=>e.classList.toggle('active',e.dataset.theme===t));$('micWave')&&drawIdle($('micWave'));$('speakerWave')&&drawIdle($('speakerWave'))}
 $$('#themes button').forEach(e=>e.onclick=()=>theme(e.dataset.theme));
+window.addEventListener('storage',e=>{if(e.key==='peripheral.theme'||e.key===null)theme(storage.get('theme','dark'),false)});
 let activeTab='control';
 function selectTab(tab){releaseAll();if(tab==='mouse'&&!mobileLayout.matches)tab='control';activeTab=tab;document.body.dataset.controlView=tab==='mouse'?'mouse':'keyboard';$$('[data-tab]').forEach(b=>{const on=b.dataset.tab===tab;b.classList.toggle('active',on);b.setAttribute('aria-current',on?'page':'false')});const pane=tab==='mouse'?'control':tab;$$('.pane').forEach(p=>p.hidden=p.id!=='pane-'+pane);if(mobileLayout.matches)window.scrollTo({top:0,behavior:'auto'})}
 $$('[data-tab]').forEach(e=>e.onclick=()=>selectTab(e.dataset.tab));
@@ -313,16 +324,71 @@ function stopSpeaker(){speakerEpoch++;let was=speakerRunning;speakerRunning=fals
 function receiveAudio(buf){if(!speakerRunning||!speakerAccepted||!(buf instanceof ArrayBuffer)||buf.byteLength<3)return;const view=new DataView(buf);if(view.getUint8(0)!==2)return;const ctx=speakerContext;if(!ctx||ctx.state!=='running')return;const channels=speakerChannels;if(![1,2].includes(channels)||speakerRate<8000||speakerRate>192000)return;const frames=Math.floor((buf.byteLength-1)/2/channels);if(!frames||frames>speakerRate)return;const now=ctx.currentTime;if(speakerNext>now+.4)return;const audio=ctx.createBuffer(channels,frames,speakerRate);for(let ch=0;ch<channels;ch++){const d=audio.getChannelData(ch);for(let i=0;i<frames;i++)d[i]=view.getInt16(1+2*(i*channels+ch),true)/32768}const source=ctx.createBufferSource();source.buffer=audio;source.connect(speakerGainNode);speakerNext=speakerNext>now?speakerNext:now+.06;source.start(speakerNext);speakerNext+=audio.duration;speakerNodes.add(source);source.onended=()=>speakerNodes.delete(source)}
 $('speakerStart').onclick=startSpeaker;$('speakerStop').onclick=stopSpeaker;$('speakerGain').addEventListener('input',()=>{if(speakerGainNode)speakerGainNode.gain.value=+$('speakerGain').value});
 window.addEventListener('blur',()=>{if($('autoRelease').checked)releaseAll()});document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseAll();stopMic();stopSpeaker()}else if(wantsConnection){if(!socket)scheduleReconnect();else if(ready)ping()}});window.addEventListener('pagehide',()=>{releaseAll();stopMic();stopSpeaker();if(socket?.readyState===1)socket.close()});window.addEventListener('pageshow',()=>{if(wantsConnection&&!socket)scheduleReconnect()});$('clearLog').onclick=()=>{$('log').innerHTML=''};$('resetSettings').onclick=()=>{for(const k of ['theme','compact','lang','platform','sensitivity','scrollSpeed','micGain','speakerGain','naturalScroll','tapClick','invertX','invertY','autoRelease','echo','noise','agc'])try{localStorage.removeItem('peripheral.'+k)}catch{}location.reload()};$('copyCommand').onclick=async()=>{try{await navigator.clipboard.writeText("uvx moob serve --host 0.0.0.0 --virtual-mic --system-audio");toast('دستور کپی شد')}catch{toast('دستور را از راهنما کپی کنید')}};
-function openFiles(){
+const controllerSurfaces=$$('.top,.shell,#drawerOverlay');
+let filesTrigger=null;
+
+function showFilesView(open){
+  const view=$('filesView');
+  if(view.hidden===!open)return;
+  if(open){
+    releaseAll();
+    stopMic();
+    stopSpeaker();
+  }
+  view.hidden=!open;
+  document.body.classList.toggle('files-open',open);
+  controllerSurfaces.forEach(surface=>surface.inert=open);
+  if(open){
+    (view.querySelector('iframe:not([hidden])')||$('leaveFiles')).focus();
+  }else if(filesTrigger?.getClientRects().length){
+    filesTrigger.focus({preventScroll:true});
+  }
+}
+
+function openFiles(event){
   const url=new URL('/files.html',location.href);
   const endpoint=$('endpoint').value.trim()||(location.protocol==='https:'?'wss://':'ws://')+location.host;
   const token=$('token').value.trim();
   const params=new URLSearchParams({endpoint});
   if(token)params.set('token',token);
-  url.hash=params.toString();
-  location.assign(url.href);
+  const view=$('filesView');
+  let frame=view.querySelector('iframe');
+  const existing=new URLSearchParams(frame?new URL(frame.src).hash.slice(1):'');
+  filesTrigger=event.currentTarget;
+  if(!frame||frame.hidden||existing.get('endpoint')!==endpoint||(existing.get('token')||'')!==token){
+    frame?.remove();
+    $('filesFallback').hidden=true;
+    frame=document.createElement('iframe');
+    frame.title='مدیریت فایل‌ها';
+    params.set('theme',document.documentElement.dataset.theme);
+    url.hash=params.toString();
+    frame.src=url.href;
+    frame.addEventListener('load',()=>{
+      if(!frame.isConnected)return;
+      if(!frame.contentDocument?.getElementById('filesNav')){
+        frame.hidden=true;
+        $('filesFallback').hidden=false;
+        if(!view.hidden)$('leaveFiles').focus();
+      }
+      if(!view.hidden&&!history.state?.moobFiles)history.pushState({moobFiles:true},'');
+    },{once:true});
+    view.prepend(frame);
+  }else{
+    history.pushState({moobFiles:true},'');
+  }
+  showFilesView(true);
+}
+function closeFiles(){
+  if(history.state?.moobFiles)history.back();
+  else showFilesView(false);
 }
 $$('[data-open-files]').forEach(button=>button.onclick=openFiles);
+$('leaveFiles').onclick=closeFiles;
+window.addEventListener('popstate',e=>showFilesView(!!e.state?.moobFiles&&!!$('filesView').querySelector('iframe')));
+window.addEventListener('message',e=>{
+  if(e.origin===location.origin&&e.source===$('filesView').querySelector('iframe')?.contentWindow&&e.data==='moob:close-files')closeFiles();
+});
+if(history.state?.moobFiles)history.replaceState(null,'');
 renderKeyboard();renderShortcuts();theme(storage.get('theme','dark'));
 function onLayoutChange(){releaseAll();closeDrawer(false);if(!mobileLayout.matches&&activeTab==='mouse')selectTab('control');$('shortcutDetails').open=!mobileLayout.matches;$('textDetails').open=!mobileLayout.matches;renderKeyboard()}
 if(mobileLayout.addEventListener)mobileLayout.addEventListener('change',onLayoutChange);else mobileLayout.addListener(onLayoutChange);
