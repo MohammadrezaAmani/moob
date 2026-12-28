@@ -673,7 +673,13 @@ const HASH=new URLSearchParams(location.hash.slice(1));
 let endpoint=(HASH.get('endpoint')||'').trim()||(location.protocol==='https:'?'wss://':location.protocol==='http:'?'ws://'+location.host:'');
 let token=(HASH.get('token')||'').trim()||store.get('token','');
 if(HASH.get('token')&&store.get('remember',false))store.set('token',token);
-const httpBase=()=>endpoint.replace(/^ws/,'http');
+function fileApiURL(action){
+  const url=new URL(endpoint.replace(/^ws/,'http'));
+  url.pathname=url.pathname.replace(/\/+$/,'')+'/api/files/'+action;
+  url.search='';
+  url.hash='';
+  return url;
+}
 
 /* ================= toasts ================= */
 function toast(msg,kind,ms){
@@ -695,7 +701,7 @@ const S={
 
 /* ================= HTTP API ================= */
 async function api(action,params){
-  const u=new URL(httpBase()+'/api/files/'+action);
+  const u=fileApiURL(action);
   for(const[k,v]of Object.entries(params||{}))if(v!==undefined&&v!==null&&v!=='')u.searchParams.set(k,v);
   let r;
   try{ r=await fetch(u,{headers:{'X-Moob-Token':token},cache:'no-store'}) }
@@ -705,7 +711,7 @@ async function api(action,params){
   return d;
 }
 function apiURL(action,params){
-  const u=new URL(httpBase()+'/api/files/'+action);
+  const u=fileApiURL(action);
   for(const[k,v]of Object.entries(params||{}))if(v!==undefined&&v!==null)u.searchParams.set(k,v);
   if(token)u.searchParams.set('token',token);
   return u.toString();

@@ -88,10 +88,6 @@ struct AURenderCallbackStruct {
 type AudioComponent = *mut c_void;
 type AudioUnit = *mut c_void;
 
-// The two frameworks are linked together on purpose: AudioUnit carries the
-// AudioComponent/property symbols, while AudioUnitStart/Stop/Initialize have
-// moved to (and are re-exported by) AudioToolbox on newer macOS SDKs — this is
-// the same layout cpal uses, and resolves on every SDK from 11 to 15+.
 #[link(name = "AudioUnit", kind = "framework")]
 extern "C" {
     fn AudioComponentFindNext(
@@ -125,8 +121,8 @@ extern "C" {
 extern "C" {
     fn AudioUnitInitialize(inUnit: AudioUnit) -> OSStatus;
     fn AudioUnitUninitialize(inUnit: AudioUnit) -> OSStatus;
-    fn AudioUnitStart(inUnit: AudioUnit) -> OSStatus;
-    fn AudioUnitStop(inUnit: AudioUnit) -> OSStatus;
+    fn AudioOutputUnitStart(inUnit: AudioUnit) -> OSStatus;
+    fn AudioOutputUnitStop(inUnit: AudioUnit) -> OSStatus;
 }
 
 fn hal_unit() -> Result<AudioUnit, String> {
@@ -301,9 +297,9 @@ impl Playback {
             if st != NO_ERR {
                 return Err(format!("AudioUnitInitialize failed ({st})"));
             }
-            let st = AudioUnitStart(unit);
+            let st = AudioOutputUnitStart(unit);
             if st != NO_ERR {
-                return Err(format!("AudioUnitStart failed ({st})"));
+                return Err(format!("AudioOutputUnitStart failed ({st})"));
             }
         }
         let quit = Arc::new(AtomicBool::new(false));
@@ -330,7 +326,7 @@ impl MicStream for Playback {
     fn stop(&mut self) {
         self.quit.store(true, Ordering::Relaxed);
         unsafe {
-            let _ = AudioUnitStop(self.unit.0);
+            let _ = AudioOutputUnitStop(self.unit.0);
             let _ = AudioUnitUninitialize(self.unit.0);
             let _ = AudioComponentInstanceDispose(self.unit.0);
         }
@@ -476,15 +472,15 @@ pub fn start_capture(
         if st != NO_ERR {
             return Err(format!("AudioUnitInitialize failed ({st})"));
         }
-        let st = AudioUnitStart(unit);
+        let st = AudioOutputUnitStart(unit);
         if st != NO_ERR {
-            return Err(format!("AudioUnitStart failed ({st})"));
+            return Err(format!("AudioOutputUnitStart failed ({st})"));
         }
     }
     let unit_addr = unit as usize;
     let stop = Box::new(move || unsafe {
         let unit = unit_addr as *mut c_void;
-        let _ = AudioUnitStop(unit);
+        let _ = AudioOutputUnitStop(unit);
         let _ = AudioUnitUninitialize(unit);
         let _ = AudioComponentInstanceDispose(unit);
     });

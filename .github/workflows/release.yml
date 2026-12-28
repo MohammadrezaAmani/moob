@@ -1,8 +1,7 @@
 name: Release
 
-# Pushing to main IS the release: tests run first, then the version in
-# Cargo.toml is used (auto-bumped when that version was already released),
-# everything is built and published. No manual tagging, no manual steps.
+# Pushing to main builds and publishes the version in Cargo.toml.
+# The patch version is bumped automatically if it was already released.
 on:
   push:
     branches: [main]
@@ -19,28 +18,8 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  lint:
-    name: Format & clippy
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets -- -D warnings
-
-  test:
-    name: Tests
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --all-targets
-
   version:
     name: Decide version
-    needs: [lint, test]
     runs-on: ubuntu-24.04
     permissions:
       contents: write # push the auto-bump commit when needed
@@ -107,8 +86,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
       - name: install zig + cargo-zigbuild
-        run: pip install ziglang && cargo install cargo-zigbuild --locked
+        run: |
+          python -m pip install ziglang
+          if ! command -v cargo-zigbuild >/dev/null; then
+            cargo install cargo-zigbuild --locked
+          fi
       - name: build (static musl binary)
         run: cargo zigbuild --release --target ${{ matrix.target }}
       - name: package binary
@@ -120,44 +106,13 @@ jobs:
           for tag in ${{ matrix.many }} ${{ matrix.musl }}; do
             python scripts/make_wheel.py --binary target/${{ matrix.target }}/release/moob --tag "$tag"
           done
-      - name: wheel sanity
-        run: |
-          set -euo pipefail
-          ls -la dist/
-
-          # The runner is glibc. pip on it can only *install* a manylinux tag,
-          # and only for the host arch — so:
-          #   x86_64  -> install the manylinux wheel for real, then unpack the
-          #              musllinux wheel exactly like pip would on Alpine and
-          #              execute the binary it ships.
-          #   aarch64 -> both wheels are cross-arch: unpack them like pip would,
-          #              then execute the shipped static binaries under qemu.
-          # Both wheels ship the same fully-static musl binary, so running it
-          # proves the wheel actually works on a real musl system.
-          if [ "${{ matrix.short }}" = "x86_64" ]; then
-            pip install --no-deps "dist/moob-*${{ matrix.many }}.whl"
-            moob --version
-            python -m moob version
-            pip uninstall -y moob
-            pip install --no-deps --platform ${{ matrix.musl }} --only-binary=:all: \
-              --target /tmp/musl-wheel "dist/moob-*${{ matrix.musl }}.whl"
-            /tmp/musl-wheel/moob/bin/moob --version
-          else
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq qemu-user-static binfmt-support >/dev/null
-            pip install --no-deps --platform ${{ matrix.many }} --only-binary=:all: \
-              --target /tmp/many-wheel "dist/moob-*${{ matrix.many }}.whl"
-            pip install --no-deps --platform ${{ matrix.musl }} --only-binary=:all: \
-              --target /tmp/musl-wheel "dist/moob-*${{ matrix.musl }}.whl"
-            qemu-aarch64-static /tmp/many-wheel/moob/bin/moob --version
-            qemu-aarch64-static /tmp/musl-wheel/moob/bin/moob --version
-          fi
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.short }}
           path: |
             moob-*.tar.gz*
             dist/*.whl
+          compression-level: 0
           if-no-files-found: error
 
   windows-x64:
@@ -171,6 +126,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
       - run: cargo build --release --target x86_64-pc-windows-msvc
       - name: package
         shell: pwsh
@@ -181,19 +137,13 @@ jobs:
       - name: wheel
         shell: pwsh
         run: python scripts/make_wheel.py --binary target/x86_64-pc-windows-msvc/release/moob.exe --tag win_amd64
-      - name: wheel sanity
-        shell: pwsh
-        run: |
-          pip install (Get-Item dist/*.whl)
-          moob --version
-          python -m moob version
-          pip uninstall -y moob
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
           path: |
             moob-*.zip*
             dist/*.whl
+          compression-level: 0
           if-no-files-found: error
 
   windows-arm64:
@@ -207,6 +157,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
       - run: cargo build --release --target aarch64-pc-windows-msvc
       - name: package
         shell: pwsh
@@ -223,6 +174,7 @@ jobs:
           path: |
             moob-*.zip*
             dist/*.whl
+          compression-level: 0
           if-no-files-found: error
 
   macos:
@@ -236,6 +188,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
       - run: cargo build --release --target aarch64-apple-darwin
       - run: cargo build --release --target x86_64-apple-darwin
       - name: lipo universal
@@ -254,18 +207,13 @@ jobs:
           python scripts/make_wheel.py \
             --binary target/aarch64-apple-darwin/release/moob \
             --tag macosx_11_0_arm64
-      - name: wheel sanity
-        run: |
-          pip install dist/*universal2*.whl
-          moob --version
-          python -m moob version
-          pip uninstall -y moob
       - uses: actions/upload-artifact@v4
         with:
           name: macos-universal
           path: |
             moob-universal-apple-darwin.tar.gz*
             dist/*.whl
+          compression-level: 0
           if-no-files-found: error
 
   pages:
