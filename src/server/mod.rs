@@ -63,6 +63,40 @@ pub fn os_name() -> &'static str {
     }
 }
 
+const CORS_HEADERS: &[(&str, &str)] = &[
+    ("Access-Control-Allow-Origin", "*"),
+    ("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS"),
+    ("Access-Control-Allow-Headers", "X-Moob-Token, Range"),
+    (
+        "Access-Control-Expose-Headers",
+        "Content-Length, Content-Range, Content-Disposition, Accept-Ranges",
+    ),
+    ("Access-Control-Max-Age", "86400"),
+];
+
+fn add_cors(reply: &mut HttpReply) {
+    for (k, v) in CORS_HEADERS {
+        reply.headers.push((k.to_string(), v.to_string()));
+    }
+}
+
+fn with_cors(mut reply: HttpReply) -> HttpReply {
+    add_cors(&mut reply);
+    reply
+}
+
+fn cors_preflight() -> HttpReply {
+    HttpReply {
+        status: 204,
+        reason: "No Content",
+        headers: CORS_HEADERS
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+        body: ReplyBody::Full(Vec::new()),
+    }
+}
+
 pub enum ServeAction {
     Reply(HttpReply),
     Upgrade { client_key: String },
@@ -83,21 +117,10 @@ pub async fn http_route(app: &App, req: &ReqHead) -> ServeAction {
     }
     let path = req.path.as_str();
     if let Some(action) = path.strip_prefix(FILES_API_PREFIX) {
-        if app.files_root.is_none() {
-            return ServeAction::Reply(HttpReply::json(
-                404,
-                json!({"error": "File manager is disabled"}),
-            ));
-        }
-        let supplied = req
-            .query_param("token")
-            .or_else(|| req.header("x-moob-token"));
-        match supplied {
-            Some(t) if ct_eq(t.as_bytes(), app.config.resolved_token.as_bytes()) => {}
-            _ => {
-                return ServeAction::Reply(HttpReply::json(401, json!({"error": "unauthorized"})));
-            }
-        }
+        // One funnel for the whole files API: CORS + auth + dispatch. The
+        // CORS headers let the standalone files.html (shipped as a release
+        // artifact, opened from disk or another origin) reach this receiver;
+        // the pairing token still guards every non-preflight request.
         return ServeAction::Reply(files_api(app, req, action).await);
     }
     if FILES_UI_PATHS.contains(&path) {
@@ -113,9 +136,24 @@ pub async fn http_route(app: &App, req: &ReqHead) -> ServeAction {
 }
 
 async fn files_api(app: &App, req: &ReqHead, action: &str) -> HttpReply {
+    if req.method.eq_ignore_ascii_case("options") {
+        return cors_preflight();
+    }
     let Some(root) = app.files_root.clone() else {
-        return HttpReply::json(404, json!({"error": "File manager is disabled"}));
+        return with_cors(HttpReply::json(
+            404,
+            json!({"error": "File manager is disabled"}),
+        ));
     };
+    let supplied = req
+        .query_param("token")
+        .or_else(|| req.header("x-moob-token"));
+    let authorized = supplied
+        .map(|t| ct_eq(t.as_bytes(), app.config.resolved_token.as_bytes()))
+        .unwrap_or(false);
+    if !authorized {
+        return with_cors(HttpReply::json(401, json!({"error": "unauthorized"})));
+    }
     let q = |name: &str| {
         req.query_param(name)
             .map(|s| s.to_string())
@@ -123,7 +161,7 @@ async fn files_api(app: &App, req: &ReqHead, action: &str) -> HttpReply {
     };
     let range = req.header("range").map(|s| s.to_string());
     let err = |e: String| HttpReply::json(400, json!({"error": e}));
-    match action {
+    let reply = match action {
         "list" => match files::list_dir(&root, &q("path"), &q("sort"), &q("dir")).await {
             Ok(v) => HttpReply::json(200, v),
             Err(e) => err(e.0),
@@ -180,7 +218,8 @@ async fn files_api(app: &App, req: &ReqHead, action: &str) -> HttpReply {
         },
         "zip" => zip_reply(&root, &q("paths"), &q("path")),
         other => HttpReply::json(404, json!({"error": format!("unknown endpoint: {other}")})),
-    }
+    };
+    with_cors(reply)
 }
 
 async fn download_reply(

@@ -1,5 +1,51 @@
 # Changelog
 
+## 2.1.1 — file manager UI, rebuilt again (for real this time)
+
+### File manager
+
+- `/files.html` was rewritten from scratch as a **mobile-first, one-hand
+  interface**: sticky breadcrumb bar, action chips, bottom-sheets instead of
+  cramped panels, big touch targets, light/dark theme, SVG icons per file type
+- Everything works from the phone: browse (server-side sort, dirs first),
+  edit (line numbers, encoding picker with Windows-1256 re-read, Ctrl/Cmd+S,
+  dirty-state guard, read-only mode for oversized files so nothing is ever
+  truncated by a save), preview images/video/audio/PDF inline (Range-aware),
+  upload files or whole folders (picker **and** drag & drop) with a live
+  upload manager (progress, per-file and bulk cancel, no half-written files),
+  download single files or **multi-select/folder ZIP**, parallel folder-size
+  calculation, name search (substring or glob), content search (text/regex,
+  case toggle, include patterns) with jump-to-line
+- New file/folder, rename, copy and move with a folder destination picker,
+  single or multi-select delete — all through the same WebSocket protocol, so
+  older phones keep working
+
+### The standalone files.html finally works
+
+- The release artifact could talk to the API only when served by moob itself;
+  opened from disk (or another origin) every HTTP call was blocked by CORS.
+  The files API now serves proper CORS headers (preflight + expose), and the
+  UI derives its HTTP base from the `#endpoint=` — so the standalone copy is
+  now fully functional
+- Regression test for the CORS contract (`cors_lets_standalone_ui_reach_the_api`)
+
+### Release pipeline fixes
+
+- The Linux musl jobs failed at "wheel sanity": `pip install dist/*x86_64*.whl`
+  matches **both** the manylinux and musllinux wheels, and a musllinux wheel
+  can never install on a glibc runner (aarch64 wheels not at all on an x86_64
+  runner). Wheels are now verified the way pip itself would:
+  - x86_64: install the manylinux wheel and run it, then unpack the musllinux
+    wheel with `--platform/--target` and execute the exact binary it ships
+  - aarch64: unpack both wheels like pip would and run the shipped static
+    binaries under qemu (`qemu-user-static`)
+- `ci.yml`'s wheel smoke test now builds **both** tags and verifies both, so
+  this class of failure is caught on PRs, not only during a release
+- The version job also treats a leftover tag (e.g. from a failed manual
+  attempt) as "already released", and the PyPI upload is no longer allowed to
+  block the GitHub Release when a version was already published by a
+  partially-failed run
+
 ## 2.1.0 — file manager redesign, push-to-release, macOS build fix
 
 ### File manager (new UI)

@@ -57,7 +57,9 @@ jobs:
           set -euo pipefail
           VER="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
           SHA="${GITHUB_SHA}"
-          if gh release view "v$VER" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          # already released, or a leftover tag from a failed attempt? -> bump
+          if gh release view "v$VER" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+             || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VER" >/dev/null 2>&1; then
             MAJOR="${VER%%.*}"
             REST="${VER#*.}"; MINOR="${REST%%.*}"; PATCH="${REST##*.}"
             NEW="$MAJOR.$MINOR.$((PATCH + 1))"
@@ -92,10 +94,12 @@ jobs:
         include:
           - target: x86_64-unknown-linux-musl
             short: x86_64
-            wheel_tags: manylinux_2_28_x86_64 musllinux_1_2_x86_64
+            many: manylinux_2_28_x86_64
+            musl: musllinux_1_2_x86_64
           - target: aarch64-unknown-linux-musl
             short: aarch64
-            wheel_tags: manylinux_2_28_aarch64 musllinux_1_2_aarch64
+            many: manylinux_2_28_aarch64
+            musl: musllinux_1_2_aarch64
     steps:
       - uses: actions/checkout@v4
         with:
@@ -113,15 +117,41 @@ jobs:
           sha256sum moob-${{ matrix.short }}-unknown-linux-musl.tar.gz > moob-${{ matrix.short }}-unknown-linux-musl.tar.gz.sha256
       - name: build wheels
         run: |
-          for tag in ${{ matrix.wheel_tags }}; do
+          for tag in ${{ matrix.many }} ${{ matrix.musl }}; do
             python scripts/make_wheel.py --binary target/${{ matrix.target }}/release/moob --tag "$tag"
           done
-      - name: wheel sanity (install + run)
+      - name: wheel sanity
         run: |
-          pip install dist/*${{ matrix.short }}*.whl
-          moob --version
-          python -m moob version
-          pip uninstall -y moob
+          set -euo pipefail
+          ls -la dist/
+
+          # The runner is glibc. pip on it can only *install* a manylinux tag,
+          # and only for the host arch — so:
+          #   x86_64  -> install the manylinux wheel for real, then unpack the
+          #              musllinux wheel exactly like pip would on Alpine and
+          #              execute the binary it ships.
+          #   aarch64 -> both wheels are cross-arch: unpack them like pip would,
+          #              then execute the shipped static binaries under qemu.
+          # Both wheels ship the same fully-static musl binary, so running it
+          # proves the wheel actually works on a real musl system.
+          if [ "${{ matrix.short }}" = "x86_64" ]; then
+            pip install --no-deps "dist/moob-*${{ matrix.many }}.whl"
+            moob --version
+            python -m moob version
+            pip uninstall -y moob
+            pip install --no-deps --platform ${{ matrix.musl }} --only-binary=:all: \
+              --target /tmp/musl-wheel "dist/moob-*${{ matrix.musl }}.whl"
+            /tmp/musl-wheel/moob/bin/moob --version
+          else
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq qemu-user-static binfmt-support >/dev/null
+            pip install --no-deps --platform ${{ matrix.many }} --only-binary=:all: \
+              --target /tmp/many-wheel "dist/moob-*${{ matrix.many }}.whl"
+            pip install --no-deps --platform ${{ matrix.musl }} --only-binary=:all: \
+              --target /tmp/musl-wheel "dist/moob-*${{ matrix.musl }}.whl"
+            qemu-aarch64-static /tmp/many-wheel/moob/bin/moob --version
+            qemu-aarch64-static /tmp/musl-wheel/moob/bin/moob --version
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.short }}
@@ -285,6 +315,10 @@ jobs:
           print("wheels ok:", len(wheels))
           EOF
       - name: upload to PyPI
+        # continue-on-error: if this version was already uploaded by a
+        # partially-failed earlier run we still want the GitHub Release with
+        # all binaries to be created — re-push then heals everything.
+        continue-on-error: true
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist/

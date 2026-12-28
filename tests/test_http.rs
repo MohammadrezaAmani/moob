@@ -117,6 +117,45 @@ async fn api_requires_token() {
 }
 
 #[tokio::test]
+async fn cors_lets_standalone_ui_reach_the_api() {
+    let backend = FakeBackend::new();
+    let root = common::tmp_root("cors");
+    std::fs::write(root.join("f.txt"), "x").unwrap();
+    let (addr, _) = start_server(backend, Some(root)).await;
+    let base = format!("http://{addr}");
+
+    // preflight answers without a token and describes the contract
+    let (status, head, body) = http_get(
+        addr,
+        &format!("OPTIONS /api/files/list HTTP/1.1\r\nHost: {base}\r\nOrigin: http://phone.local\r\nAccess-Control-Request-Method: GET\r\nAccess-Control-Request-Headers: x-moob-token\r\nConnection: close\r\n\r\n"),
+    )
+    .await;
+    assert_eq!(status, 204);
+    assert!(head.contains("Access-Control-Allow-Origin: *"));
+    assert!(head.contains("X-Moob-Token"));
+    assert!(head.contains("Range"));
+    assert!(body.is_empty());
+
+    // every real reply carries CORS, including auth failures
+    let (status, head, _) = http_get(
+        addr,
+        &format!("GET /api/files/list?path= HTTP/1.1\r\nHost: {base}\r\nOrigin: http://phone.local\r\nConnection: close\r\n\r\n"),
+    )
+    .await;
+    assert_eq!(status, 401);
+    assert!(head.contains("Access-Control-Allow-Origin: *"));
+
+    let (status, head, _) = http_get(
+        addr,
+        &format!("GET /api/files/list?token=testtoken123&path= HTTP/1.1\r\nHost: {base}\r\nOrigin: http://phone.local\r\nConnection: close\r\n\r\n"),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert!(head.contains("Access-Control-Allow-Origin: *"));
+    assert!(head.contains("Access-Control-Expose-Headers: Content-Length, Content-Range"));
+}
+
+#[tokio::test]
 async fn download_ranges() {
     let backend = FakeBackend::new();
     let root = common::tmp_root("range");
